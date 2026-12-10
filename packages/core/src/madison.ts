@@ -68,6 +68,7 @@ export const DEFAULT_GROUPING_OPTIONS: GroupingOptions = {
 export type GroupFlag =
   | { type: "weight-spread"; spreadPct: number; allowedPct: number }
   | { type: "undersized"; size: number; minSize: number }
+  | { type: "oversized"; size: number; maxSize: number }
   | { type: "alone"; wrestlerId: string }
   | { type: "wrestling-up-age"; wrestlerId: string; from: string; to: string }
   | { type: "wrestling-up-weight"; wrestlerId: string; groupsUp: number };
@@ -87,7 +88,7 @@ export interface Group {
 
 export interface UnplacedEntry {
   entry: GroupingEntry;
-  reason: "no-older-division" | "no-heavier-group" | "unknown-division";
+  reason: "no-older-division" | "no-heavier-group" | "no-room" | "unknown-division";
   message: string;
 }
 
@@ -183,6 +184,8 @@ export function evaluateGroup(
   }
   if (sorted.length === 1) flags.push({ type: "alone", wrestlerId: sorted[0]!.id });
   else if (sorted.length < opts.minSize) flags.push({ type: "undersized", size: sorted.length, minSize: opts.minSize });
+  // Safety net for hand-edited groups; automatic grouping keeps maxSize itself.
+  if (sorted.length > opts.maxSize) flags.push({ type: "oversized", size: sorted.length, maxSize: opts.maxSize });
 
   for (const m of sorted) {
     const bump = ageBumps.get(m.id);
@@ -264,12 +267,29 @@ export function groupWrestlers(
         });
         continue;
       }
-      const target = closestRun(runs, e.weight) + e.bumpWeight!;
-      if (target >= runs.length) {
+      const preferred = closestRun(runs, e.weight) + e.bumpWeight!;
+      if (preferred >= runs.length) {
         unplaced.push({
           entry: e,
           reason: "no-heavier-group",
           message: `${e.name} can't move up ${e.bumpWeight} weight group(s) in ${division.name}; there aren't enough heavier groups.`,
+        });
+        continue;
+      }
+      // Groups are never made larger than maxSize: take the preferred group if
+      // it has room, otherwise the nearest heavier one that does.
+      let target = -1;
+      for (let i = preferred; i < runs.length; i++) {
+        if (runs[i]!.length < opts.maxSize) {
+          target = i;
+          break;
+        }
+      }
+      if (target < 0) {
+        unplaced.push({
+          entry: e,
+          reason: "no-room",
+          message: `${e.name} can't move up ${e.bumpWeight} weight group(s) in ${division.name}; every group from there on is full (${opts.maxSize} max).`,
         });
         continue;
       }

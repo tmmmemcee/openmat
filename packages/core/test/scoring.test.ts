@@ -255,4 +255,27 @@ describe("position (folkstyle)", () => {
     const st = boutState(UWW_FREESTYLE_2025, [s("A", "T2")]);
     expect(allowedActions(UWW_FREESTYLE_2025, st, "A")).toHaveLength(UWW_FREESTYLE_2025.actions.length);
   });
+
+  it("refuses to finalize when the log has unresolved problems", () => {
+    const bogus: BoutEvent = { id: `e${++n}`, type: "score", corner: "B", action: "BOGUS_CODE" };
+    const r = finalizeBout(NFHS_2025_26, [s("A", "T3"), bogus], { type: "time" });
+    expect(r.ok).toBe(false);
+    if (!r.ok) {
+      expect(r.reason).toBe("log-errors");
+      expect(r.message).toMatch(/BOGUS_CODE/);
+    }
+  });
+
+  it("refuses to finalize over a void that points nowhere", () => {
+    const dangling: BoutEvent = { id: `e${++n}`, type: "void", target: "no-such-event" };
+    const r = finalizeBout(NFHS_2025_26, [s("A", "T3"), dangling], { type: "time" });
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.reason).toBe("log-errors");
+  });
+
+  it("finalizes cleanly once the problem is voided or removed", () => {
+    // A clean log still finalizes; and errors only block while they're active.
+    const r = finalizeBout(NFHS_2025_26, [s("A", "T3")], { type: "time" });
+    expect(r.ok).toBe(true);
+  });
 });

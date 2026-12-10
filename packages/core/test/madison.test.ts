@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { USAW_KIDS_DIVISIONS, groupWrestlers, type GroupingEntry } from "../src/index.js";
+import { DEFAULT_GROUPING_OPTIONS, USAW_KIDS_DIVISIONS, evaluateGroup, groupWrestlers, type GroupingEntry } from "../src/index.js";
 
 let seq = 0;
 const kid = (weight: number, division = "10U", extra: Partial<GroupingEntry> = {}): GroupingEntry => ({
@@ -134,5 +134,41 @@ describe("skill-aware grouping", () => {
       [50, 51],
       [70, 71],
     ]);
+  });
+});
+
+describe("maxSize is a hard cap, bumps included", () => {
+  it("never makes a group larger than maxSize when wrestlers bump up in weight", () => {
+    // Regression: bumped wrestlers used to be appended after the DP partition
+    // with no size check, silently producing groups of 7 under a limit of 5.
+    const entries = [40, 41, 42, 43, 44, 45, 46, 47, 48].map((w) => kid(w));
+    const bumped = [kid(50, "10U", { bumpWeight: 2 }), kid(51, "10U", { bumpWeight: 2 })];
+    const { groups, unplaced } = groupWrestlers([...entries, ...bumped], USAW_KIDS_DIVISIONS);
+    expect(groups.every((g) => g.members.length <= DEFAULT_GROUPING_OPTIONS.maxSize)).toBe(true);
+    // Bumpers are either placed or reported — never silently oversized.
+    const placed = new Set(groups.flatMap((g) => g.members.map((m) => m.id)));
+    for (const b of bumped) {
+      if (!placed.has(b.id)) expect(unplaced.some((u) => u.entry.id === b.id)).toBe(true);
+    }
+  });
+
+  it("reports no-room instead of oversizing when every candidate group is full", () => {
+    const entries = [kid(50), kid(51), kid(60), kid(61)];
+    const bumper = kid(55, "10U", { bumpWeight: 1 });
+    const { groups, unplaced } = groupWrestlers([...entries, bumper], USAW_KIDS_DIVISIONS, {
+      targetSize: 2,
+      minSize: 2,
+      maxSize: 2,
+    });
+    expect(groups.map((g) => g.members.length)).toEqual([2, 2]);
+    expect(unplaced).toHaveLength(1);
+    expect(unplaced[0]!.entry.id).toBe(bumper.id);
+    expect(unplaced[0]!.reason).toBe("no-room");
+  });
+
+  it("flags hand-edited groups that exceed maxSize", () => {
+    const members = [40, 41, 42, 43, 44, 45].map((w) => kid(w));
+    const g = evaluateGroup("10U-01", "10U", 1, members);
+    expect(g.flags).toContainEqual({ type: "oversized", size: 6, maxSize: DEFAULT_GROUPING_OPTIONS.maxSize });
   });
 });
