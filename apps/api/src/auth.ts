@@ -30,6 +30,16 @@ export async function createAccessLink(db: Db, eventId: string, role: StaffRole,
   return token;
 }
 
+/** Revoke every active director link for an event. Returns how many were revoked. */
+export async function revokeDirectorLinks(db: Db, eventId: string): Promise<number> {
+  const rows = await db
+    .update(accessLinks)
+    .set({ revokedAt: new Date() })
+    .where(and(eq(accessLinks.eventId, eventId), eq(accessLinks.role, "director"), isNull(accessLinks.revokedAt)))
+    .returning({ id: accessLinks.id });
+  return rows.length;
+}
+
 export interface Access {
   role: StaffRole;
   mat: number | null;
