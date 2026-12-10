@@ -4,7 +4,7 @@ import { Link } from "react-router";
 import { type Bout, type EventInfo, type QueueItem, api } from "../../api";
 import { wrestlerName } from "../../components/BracketView";
 import { useAllMats, useBrackets, useEventMutation } from "../../lib/hooks";
-import { Badge, Button, Card, ErrorBox, Notice, cx } from "../../ui";
+import { Badge, Button, Card, ErrorBox, Notice, Spinner, cx } from "../../ui";
 import { ResultDialog } from "../table/ResultDialog";
 
 const time = (iso: string | null) => (iso ? new Date(iso).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" }) : "");
@@ -31,6 +31,18 @@ export default function LiveTab({ event }: { event: EventInfo }) {
   const done = allBouts.filter((x) => x.bout.status === "done").length;
   const real = allBouts.filter((x) => x.bout.status !== "bye" && x.bout.status !== "not-needed").length;
 
+  // Distinguish "loaded, nothing scheduled" from "couldn't load": on
+  // tournament day a network blip must not look like an idle console.
+  if (brackets.isLoading || all.isLoading) return <Spinner />;
+  const loadError = brackets.error ?? all.error;
+  if (loadError) {
+    return (
+      <>
+        <ErrorBox error={loadError} />
+        <Notice tone="gray">This isn't necessarily an empty schedule — the data above failed to load. Retry in a moment.</Notice>
+      </>
+    );
+  }
   if (!scheduled) {
     return (
       <Notice tone="gray">

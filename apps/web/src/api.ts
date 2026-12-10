@@ -201,6 +201,7 @@ export interface Team {
 export type GroupFlag =
   | { type: "weight-spread"; spreadPct: number; allowedPct: number }
   | { type: "undersized"; size: number; minSize: number }
+  | { type: "oversized"; size: number; maxSize: number }
   | { type: "alone"; wrestlerId: string }
   | { type: "wrestling-up-age"; wrestlerId: string; from: string; to: string }
   | { type: "wrestling-up-weight"; wrestlerId: string; groupsUp: number };

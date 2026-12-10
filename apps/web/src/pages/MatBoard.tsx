@@ -20,6 +20,18 @@ export default function MatBoard() {
 
   if (event.isLoading) return <Spinner />;
   if (!event.data) return <ErrorBox error={event.error} />;
+  // A failed mat fetch must not read as "nothing scheduled" on gym screens.
+  if (all.isLoading) return <Spinner />;
+  if (all.error) {
+    return (
+      <>
+        <Header title={event.data.name} subtitle="Mats" />
+        <Page className="space-y-4">
+          <ErrorBox error={all.error} />
+        </Page>
+      </>
+    );
+  }
   const q = query.trim().toLowerCase();
 
   const board = (

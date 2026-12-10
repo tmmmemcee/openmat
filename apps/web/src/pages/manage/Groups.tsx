@@ -172,7 +172,7 @@ function DropZone({ children, onDrop, active }: { children: React.ReactNode; onD
 type Severity = "problem" | "warning" | "info";
 
 function severity(f: GroupFlag, byId: Map<string, Entry>): Severity {
-  if (f.type === "weight-spread" || f.type === "alone") return "problem";
+  if (f.type === "weight-spread" || f.type === "alone" || f.type === "oversized") return "problem";
   if (f.type === "undersized") return "warning";
   return byId.get(f.wrestlerId)?.consent ? "info" : "warning";
 }
@@ -185,12 +185,18 @@ function flagText(f: GroupFlag, byId: Map<string, Entry>): string {
       return `${f.spreadPct}% apart (limit ${f.allowedPct}%)`;
     case "undersized":
       return `Only ${f.size} wrestlers`;
+    case "oversized":
+      return `${f.size} wrestlers (max ${f.maxSize})`;
     case "alone":
       return "Alone: no matches";
     case "wrestling-up-age":
       return `${who(f.wrestlerId)} up from ${f.from}${consent(f.wrestlerId)}`;
     case "wrestling-up-weight":
       return `${who(f.wrestlerId)} up ${f.groupsUp} weight group${f.groupsUp > 1 ? "s" : ""}${consent(f.wrestlerId)}`;
+    default: {
+      const _exhaustive: never = f;
+      return _exhaustive;
+    }
   }
 }
 
