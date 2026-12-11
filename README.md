@@ -39,7 +39,7 @@ Environment variables for the API (all optional in development):
 
 - `DATABASE_URL`: Postgres connection (default: the Docker dev database)
 - `PUBLIC_BASE_URL`: where the web app is served, used in emailed links (default `http://localhost:5173`)
-- `SMTP_URL` / `MAIL_FROM`: send real email (e.g. `smtps://user:pass@smtp.example.com:465`). Without it, emails are printed to the API log.
+- `SMTP_URL` / `MAIL_FROM`: send real email (e.g. `smtps://user:pass@smtp.example.com:465`). In development without it, emails are printed to the API log; in production their bodies are redacted from logs by default (`REDACT_EMAIL_LOGS=0` overrides), so set SMTP for real events.
 - `TRUST_PROXY=1`: behind a reverse proxy, so rate limits see real client IPs
 
 To try it with realistic data: `pnpm --filter @openmat/api demo` creates two tournaments mid-event and prints their director links.

@@ -88,4 +88,18 @@ describe("meetScores", () => {
       { teams: ["X", "Z"], points: [0, 4], bouts: 1 },
     ]);
   });
+
+  it("ignores results whose winner isn't one of the two teams", () => {
+    // Regression: a corrupt winnerTeam used to create a phantom team with
+    // points and book a loss for a real team.
+    const s = meetScores([
+      { teamA: "X", teamB: "Y", winnerTeam: "ZZZ", teamPoints: 6 },
+      { teamA: "X", teamB: "Y", winnerTeam: "X", teamPoints: 3 },
+    ]);
+    expect(s.teams).toEqual([
+      { team: "X", points: 3, wins: 1, losses: 0 },
+      { team: "Y", points: 0, wins: 0, losses: 1 },
+    ]);
+    expect(s.duals).toEqual([{ teams: ["X", "Y"], points: [3, 0], bouts: 1 }]);
+  });
 });

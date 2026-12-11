@@ -121,6 +121,11 @@ function directorEmailText(links: { name: string; url: string }[]): string {
 
 export function eventRoutes(app: FastifyInstance, db: Db, mailer: Mailer): void {
   const recoverLimiter = new RateLimiter(5, 60 * 60 * 1000);
+  // Event creation is unauthenticated and inserts an event plus a division
+  // row per division plus one access link per mat; without a limit it's an
+  // unbounded-DB-growth (and once SMTP is set, email-spam) primitive. Loose
+  // enough for a director creating/cloning several tournaments in an evening.
+  const createLimiter = new RateLimiter(30, 60 * 60 * 1000);
 
   app.get("/api/templates", async () => templates());
 
@@ -207,6 +212,9 @@ export function eventRoutes(app: FastifyInstance, db: Db, mailer: Mailer): void 
   });
 
   app.post("/api/events", async (req, reply) => {
+    if (!createLimiter.allow(`ip:${req.ip}`)) {
+      throw new HttpError(429, "Too many tournaments created from this connection. Please wait an hour and try again.");
+    }
     const input = createEventInput.parse(req.body);
     const ruleset = RULESETS.find((r) => r.id === input.rulesetId)!;
     const settings: EventSettings = {

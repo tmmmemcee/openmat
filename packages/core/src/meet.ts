@@ -213,6 +213,9 @@ export function meetScores(results: MeetBoutResult[]): { teams: MeetTeamScore[];
   const team = (name: string) => teams.get(name) ?? teams.set(name, { team: name, points: 0, wins: 0, losses: 0 }).get(name)!;
   for (const r of results) {
     if (r.teamA === r.teamB) continue;
+    // Guard against corrupt joins: a winner outside the pair would create a
+    // phantom team and book a loss for whoever it wasn't.
+    if (r.winnerTeam !== r.teamA && r.winnerTeam !== r.teamB) continue;
     const loserTeam = r.winnerTeam === r.teamA ? r.teamB : r.teamA;
     const w = team(r.winnerTeam);
     w.points += r.teamPoints;

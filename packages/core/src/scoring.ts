@@ -250,10 +250,21 @@ export interface BoutOutcome {
 
 export type FinalizeResult =
   | { ok: true; outcome: BoutOutcome }
-  | { ok: false; reason: "tied" | "no-tech-fall" | "unresolved-tie"; message: string };
+  | { ok: false; reason: "tied" | "no-tech-fall" | "unresolved-tie" | "log-errors"; message: string };
 
 export function finalizeBout(ruleset: Ruleset, events: BoutEvent[], ending: BoutEnding): FinalizeResult {
   const state = boutState(ruleset, events);
+  // Never finalize around unresolved log problems: an unknown action code or a
+  // void pointing nowhere means the computed score is missing pieces the table
+  // entered. Fix or void those entries first.
+  if (state.errors.length > 0) {
+    const shown = state.errors.slice(0, 3).join(" ");
+    return {
+      ok: false,
+      reason: "log-errors",
+      message: `The bout log has ${state.errors.length} unresolved problem${state.errors.length === 1 ? "" : "s"}: ${shown}${state.errors.length > 3 ? " …" : ""} Fix or void ${state.errors.length === 1 ? "it" : "them"} before finishing.`,
+    };
+  }
   const uww = ruleset.tieBreak === "uww-criteria";
   const lastTime = Math.max(0, ...state.lines.map((l) => l.matchTimeSec ?? 0));
 

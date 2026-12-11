@@ -4,7 +4,7 @@ import { useParams, useSearchParams } from "react-router";
 import { type Bout, type QueueItem, api } from "../../api";
 import { BoutBox, type WrestlerMap, wrestlerName } from "../../components/BracketView";
 import { useEvent, useEventMutation, useMatQueue } from "../../lib/hooks";
-import { useOutbox } from "../../lib/outbox";
+import { useBlockedInfo, useOutbox } from "../../lib/outbox";
 import { Badge, Button, ErrorBox, Header, Notice, Page, Spinner, cx } from "../../ui";
 import { ResultDialog } from "./ResultDialog";
 import { ScoreScreen } from "./ScoreScreen";
@@ -18,6 +18,7 @@ export default function TableApp() {
   const event = useEvent(slug);
   const queue = useMatQueue(slug, mat);
   const outbox = useOutbox(slug);
+  const blocked = useBlockedInfo(slug);
   const [params, setParams] = useSearchParams();
   const [manual, setManual] = useState<Bout | null>(null);
   const wrestlers: WrestlerMap = useMemo(() => new Map((queue.data?.wrestlers ?? []).map((w) => [w.id, w])), [queue.data]);
@@ -62,6 +63,14 @@ export default function TableApp() {
       />
       <Page className="max-w-3xl space-y-4">
         <ErrorBox error={queue.error ?? start.error} />
+        {blocked && (
+          <Notice tone="red">
+            <p className="font-semibold">
+              {blocked.count} scoring tap{blocked.count === 1 ? "" : "s"} {blocked.count === 1 ? "was" : "were"} rejected by the server and are NOT in the official result.
+            </p>
+            <p className="mt-1">{blocked.message}</p>
+          </Notice>
+        )}
         {queue.isLoading ? (
           <Spinner />
         ) : items.length === 0 ? (

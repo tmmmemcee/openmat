@@ -18,7 +18,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { type Bout, type Wrestler, api } from "../../api";
 import { mmss, useMatchClock } from "../../lib/clock";
 import { useEventMutation } from "../../lib/hooks";
-import { enqueue, flush, useOutbox } from "../../lib/outbox";
+import { blockedInfo, enqueue, flush, useBlockedInfo, useOutbox } from "../../lib/outbox";
 import { useRidingClock } from "../../lib/riding";
 import { Button, Dialog, ErrorBox, Notice, Spinner, cx } from "../../ui";
 import { cap, penaltyButtons } from "./labels";
@@ -46,6 +46,23 @@ export function ScoreScreen({ slug, boutId, ruleset, mat, onDone }: { slug: stri
   if (detail.isLoading) return <Spinner />;
   if (!detail.data) return <ErrorBox error={detail.error} />;
   return <Scoring slug={slug} detail={detail.data} ruleset={ruleset} mat={mat} onDone={onDone} />;
+}
+
+/** Persistent warning that queued taps were rejected and are missing from the official result. */
+function BlockedBanner({ slug }: { slug: string }) {
+  const blocked = useBlockedInfo(slug);
+  if (!blocked) return null;
+  return (
+    <Notice tone="red">
+      <p className="font-semibold">
+        {blocked.count} scoring tap{blocked.count === 1 ? "" : "s"} {blocked.count === 1 ? "was" : "were"} rejected by the server and are NOT in the official result.
+      </p>
+      <p className="mt-1">{blocked.message}</p>
+      <Button size="sm" variant="secondary" className="mt-2" onClick={() => void flush(slug)}>
+        Try syncing again
+      </Button>
+    </Notice>
+  );
 }
 
 function Scoring({ slug, detail, ruleset, mat, onDone }: { slug: string; detail: BoutDetail; ruleset: Ruleset; mat: number; onDone: () => void }) {
@@ -96,7 +113,16 @@ function Scoring({ slug, detail, ruleset, mat, onDone }: { slug: string; detail:
 
   // Share the match clock with live views (mat board) when it starts, stops, changes period or is corrected.
   const stoppedAt = clock.running ? -1 : Math.round(clock.remaining);
+  const clockPosted = useRef(false);
   useEffect(() => {
+    // A device opening scoring without saved clock state must not reset the
+    // shared live clock: posting period-1 full time would clobber real
+    // mid-match progress on the mat board and TV views.
+    if (!clockPosted.current) {
+      clockPosted.current = true;
+      const untouched = clock.period === 1 && !clock.running && Math.round(clock.remaining) >= (detail.periodsSec[0] ?? Infinity);
+      if (untouched) return;
+    }
     void api(`/events/${slug}/bouts/${bout.id}/clock`, {
       method: "POST",
       slug,
@@ -188,6 +214,7 @@ function Scoring({ slug, detail, ruleset, mat, onDone }: { slug: string; detail:
       </div>
 
       <div className="mx-auto max-w-5xl space-y-4 p-3 sm:p-4">
+        <BlockedBanner slug={slug} />
         {/* Clock */}
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-white p-3 shadow-sm ring-1 ring-slate-200">
           <div>
@@ -418,6 +445,8 @@ function FinishDialog({
   const [ending, setEnding] = useState<BoutEnding>(initialEnding);
   const preview = finalizeBout(ruleset, events, ending);
   const save = useEventMutation(slug, async () => {
+    const stuck = blockedInfo(slug);
+    if (stuck) throw new Error(`${stuck.count} scoring tap${stuck.count === 1 ? "" : "s"} were rejected by the server and are not in the official result yet — resolve them before finishing.`);
     if (!(await flush(slug))) throw new Error("Can't reach the server to save. Your scoring is safe on this device; try again when you're back online.");
     return api(`/events/${slug}/bouts/${bout.id}/finish`, { method: "POST", slug, body: { mode: "live", ending } });
   });
